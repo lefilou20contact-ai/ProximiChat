@@ -3,6 +3,7 @@ package com.proximichat.client;
 import com.proximichat.network.GroupActionPayload;
 import com.proximichat.network.GroupListPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -32,7 +33,7 @@ public class VoiceGroupScreen extends Screen {
             ClientPlayNetworking.send(new GroupActionPayload(GroupActionPayload.Action.LEAVE, ""));
             currentGroup = null;
         }).bounds(cx - 100, y + 50, 200, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> minecraft.setScreen(parent))
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> minecraft.gui.setScreen(parent))
                 .bounds(cx - 75, y + 80, 150, 20).build());
     }
 
@@ -44,9 +45,8 @@ public class VoiceGroupScreen extends Screen {
         }
     }
 
-    @Override public void extractRenderState(net.fabricmc.fabric.api.client.rendering.v1.hud.GuiGraphicsExtractor graphics,
-                                              int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         String title = this.title.getString();
         graphics.text(font, title, width / 2 - font.width(title) / 2, height / 4 - 20, 0xFFFFFFFF, true);
         int listY = height / 4 + 110;

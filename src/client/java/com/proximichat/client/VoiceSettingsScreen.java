@@ -39,9 +39,9 @@ public class VoiceSettingsScreen extends Screen {
             button.setMessage(Component.literal("Player Icons: " + onOff(cfg.showPlayerIcons)));
             ProximiChatConfig.save();
         }).bounds(x - 100, y + 120, 200, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Voice Groups..."), button -> minecraft.setScreen(new VoiceGroupScreen(this)))
+        addRenderableWidget(Button.builder(Component.literal("Voice Groups..."), button -> minecraft.gui.setScreen(new VoiceGroupScreen(this)))
                 .bounds(x - 100, y + 155, 200, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> minecraft.setScreen(parent))
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> minecraft.gui.setScreen(parent))
                 .bounds(x - 75, y + 190, 150, 20).build());
     }
 }

@@ -8,10 +8,14 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 
 import javax.sound.sampled.*;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class VoiceClientHandler {
@@ -20,8 +24,15 @@ public final class VoiceClientHandler {
     private static volatile boolean muted;
     private static volatile boolean connected;
     private static final AtomicBoolean pushToTalkHeld = new AtomicBoolean(false);
+    private static final AtomicLong audioGeneration = new AtomicLong();
     private static final AtomicReference<UUID> localPlayerUuid = new AtomicReference<>();
-    private static final Map<UUID, SourceDataLine> speakers = new ConcurrentHashMap<>();
+    private static final Map<UUID, SourceDataLine> speakers = new HashMap<>();
+    private static final ThreadPoolExecutor audioExecutor = new ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(16), runnable -> {
+                Thread thread = new Thread(runnable, "ProximiChat Audio Playback");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.DiscardOldestPolicy());
     private static final AudioFormat FORMAT = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, 48000f, 16, 1, 2, 48000f, false);
 
     private VoiceClientHandler() { }
@@ -41,7 +52,8 @@ public final class VoiceClientHandler {
             microphone.open(FORMAT);
             microphone.start();
             connected = true;
-            captureThread = new Thread(VoiceClientHandler::captureLoop, "ProximiChat Mic Capture");
+            long generation = audioGeneration.get();
+            captureThread = new Thread(() -> captureLoop(generation), "ProximiChat Mic Capture");
             captureThread.setDaemon(true);
             captureThread.start();
         } catch (LineUnavailableException | IllegalArgumentException e) {
@@ -59,6 +71,7 @@ public final class VoiceClientHandler {
     private static void stopAudio() {
         connected = false;
         pushToTalkHeld.set(false);
+        audioGeneration.incrementAndGet();
         Thread thread = captureThread;
         captureThread = null;
         if (thread != null) thread.interrupt();
@@ -68,6 +81,14 @@ public final class VoiceClientHandler {
             mic.stop();
             mic.close();
         }
+        audioExecutor.getQueue().clear();
+        audioExecutor.execute(() -> {
+            closeSpeakerLines();
+            OpusCodec.reset();
+        });
+    }
+
+    private static void closeSpeakerLines() {
         speakers.values().forEach(line -> {
             if (line != null && line.isOpen()) { line.stop(); line.close(); }
         });
@@ -90,12 +111,12 @@ public final class VoiceClientHandler {
         };
     }
 
-    private static void captureLoop() {
-        while (connected && !Thread.currentThread().isInterrupted()) {
+    private static void captureLoop(long generation) {
+        while (connected && generation == audioGeneration.get() && !Thread.currentThread().isInterrupted()) {
             int bytes = frameSamples() * FORMAT.getFrameSize();
             byte[] pcm = new byte[bytes];
             TargetDataLine mic = microphone;
-            if (mic == null || !readFully(mic, pcm)) break;
+            if (mic == null || !readFully(mic, pcm, generation)) break;
             if (muted) continue;
             ProximiChatConfig cfg = ProximiChatConfig.get();
             if (cfg.pushToTalk ? !pushToTalkHeld.get() : !hasAudioActivity(pcm)) continue;
@@ -104,16 +125,18 @@ public final class VoiceClientHandler {
             UUID sender = localPlayerUuid.get();
             if (encoded == null || sender == null) continue;
             Minecraft.getInstance().execute(() -> {
-                if (connected && ClientPlayNetworking.canSend(VoiceDataPayload.TYPE)) {
+                if (connected && generation == audioGeneration.get()
+                        && ClientPlayNetworking.canSend(VoiceDataPayload.TYPE)) {
                     ClientPlayNetworking.send(new VoiceDataPayload(sender, encoded, false));
                 }
             });
         }
     }
 
-    private static boolean readFully(TargetDataLine line, byte[] bytes) {
+    private static boolean readFully(TargetDataLine line, byte[] bytes, long generation) {
         int offset = 0;
-        while (offset < bytes.length && connected && !Thread.currentThread().isInterrupted()) {
+        while (offset < bytes.length && connected && generation == audioGeneration.get()
+                && !Thread.currentThread().isInterrupted()) {
             try {
                 int count = line.read(bytes, offset, bytes.length - offset);
                 if (count <= 0) return false;
@@ -144,14 +167,33 @@ public final class VoiceClientHandler {
     }
 
     public static void onVoiceData(VoiceDataPayload payload, ClientPlayNetworking.Context ctx) {
-        byte[] pcm = OpusCodec.decode(payload.senderUuid(), payload.opusData());
-        if (pcm == null) return;
         UUID speaker = payload.senderUuid();
-        SourceDataLine line = speakers.computeIfAbsent(speaker, key -> openSpeakerLine());
-        if (line == null || !line.isOpen()) return;
         float volume = computeVolume(speaker, ctx.client(), payload.whisper());
-        byte[] audio = applyVolume(pcm, volume, ProximiChatConfig.get().outputGain);
-        line.write(audio, 0, audio.length);
+        float outputGain = ProximiChatConfig.get().outputGain;
+        long generation = audioGeneration.get();
+        byte[] packet = payload.opusData();
+        audioExecutor.execute(() -> {
+            if (generation != audioGeneration.get()) return;
+            byte[] pcm = OpusCodec.decode(speaker, packet);
+            if (pcm == null) return;
+            SourceDataLine line = speakers.computeIfAbsent(speaker, key -> openSpeakerLine());
+            if (line == null || !line.isOpen()) return;
+            byte[] audio = applyVolume(pcm, volume, outputGain);
+            line.write(audio, 0, audio.length);
+        });
+    }
+
+    public static void forgetSpeaker(UUID speaker) {
+        long generation = audioGeneration.get();
+        audioExecutor.execute(() -> {
+            if (generation != audioGeneration.get()) return;
+            SourceDataLine line = speakers.remove(speaker);
+            if (line != null && line.isOpen()) {
+                line.stop();
+                line.close();
+            }
+            OpusCodec.forgetSpeaker(speaker);
+        });
     }
 
     private static float computeVolume(UUID speakerUuid, Minecraft client, boolean whisper) {

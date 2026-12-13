@@ -12,10 +12,14 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 public final class VoiceServerHandler {
     private static final Set<UUID> connectedClients = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final Map<UUID, Set<UUID>> muteLists = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> lastVoicePacket = new ConcurrentHashMap<>();
+    private static final Set<UUID> speakingPlayers = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private static final long SPEAKING_TIMEOUT_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private VoiceServerHandler() { }
 
     public static void onClientConnected(ClientConnectedPayload payload, ServerPlayNetworking.Context ctx) {
@@ -45,7 +49,10 @@ public final class VoiceServerHandler {
             if (!sameGroup && target.position().distanceTo(senderPos) > maxDist) return;
             ServerPlayNetworking.send(target, forwarded);
         });
-        broadcastVoiceState(sender, true);
+        lastVoicePacket.put(senderUuid, System.nanoTime());
+        if (speakingPlayers.add(senderUuid)) {
+            broadcastVoiceState(sender.level().players(), senderUuid, true);
+        }
     }
 
     public static void onMutePlayer(MutePlayerPayload payload, ServerPlayNetworking.Context ctx) {
@@ -60,15 +67,29 @@ public final class VoiceServerHandler {
         return muted != null && muted.contains(speaker);
     }
 
-    private static void broadcastVoiceState(ServerPlayer speaker, boolean speaking) {
-        VoiceStatePayload state = new VoiceStatePayload(speaker.getUUID(), speaking);
-        speaker.level().players().forEach(player -> {
+    private static void broadcastVoiceState(Iterable<ServerPlayer> players, UUID speaker, boolean speaking) {
+        VoiceStatePayload state = new VoiceStatePayload(speaker, speaking);
+        for (ServerPlayer player : players) {
             if (connectedClients.contains(player.getUUID())) ServerPlayNetworking.send(player, state);
+        }
+    }
+
+    public static void tick(MinecraftServer server) {
+        long now = System.nanoTime();
+        lastVoicePacket.forEach((player, timestamp) -> {
+            if (now - timestamp < SPEAKING_TIMEOUT_NANOS || !lastVoicePacket.remove(player, timestamp)) return;
+            if (speakingPlayers.remove(player)) {
+                broadcastVoiceState(server.getPlayerList().getPlayers(), player, false);
+            }
         });
     }
 
     public static void playerDisconnected(UUID player, MinecraftServer server) {
         connectedClients.remove(player);
+        lastVoicePacket.remove(player);
+        if (speakingPlayers.remove(player)) {
+            broadcastVoiceState(server.getPlayerList().getPlayers(), player, false);
+        }
         muteLists.remove(player);
         muteLists.values().forEach(muted -> muted.remove(player));
         VoiceGroupManager.playerDisconnected(player, server);

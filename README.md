@@ -1,6 +1,6 @@
 # ProximiChat — Fabric Voice Chat Mod
 
-Proximity voice chat for Minecraft Java Edition 26.3 with Fabric and Java 25.
+Proximity voice chat for Minecraft Java Edition 26.4 with Fabric and Java 25.
 
 ## Build
 
@@ -8,7 +8,7 @@ Requires JDK 25. Run `./gradlew build` (Windows: `gradlew.bat build`). The jar i
 
 ## Install
 
-Install Fabric Loader and Fabric API for Minecraft 26.3, then install the mod on both client and server.
+Install Fabric Loader and Fabric API for Minecraft 26.4, then install the mod on both client and server.
 
 ## Controls
 

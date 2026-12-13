@@ -3,8 +3,8 @@ package com.proximichat.client;
 import com.proximichat.config.ProximiChatConfig;
 import com.proximichat.network.VoiceStatePayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +18,10 @@ public class VoiceHudRenderer {
 
     public static void onVoiceState(VoiceStatePayload payload, ClientPlayNetworking.Context ctx) {
         if (payload.speaking()) speakingTimestamps.put(payload.player(), System.currentTimeMillis());
-        else speakingTimestamps.remove(payload.player());
+        else {
+            speakingTimestamps.remove(payload.player());
+            VoiceClientHandler.forgetSpeaker(payload.player());
+        }
     }
 
     public static void render(GuiGraphicsExtractor graphics) {
