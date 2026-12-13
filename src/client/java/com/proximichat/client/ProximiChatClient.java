@@ -7,7 +7,7 @@ import com.proximichat.network.VoiceDataPayload;
 import com.proximichat.network.VoiceStatePayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -24,19 +24,19 @@ public class ProximiChatClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PacketRegistry.registerClientbound();
-        pushToTalkKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.pushtotalk", InputConstants.Type.KEYSYM, InputConstants.KEY_V, CATEGORY));
-        muteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.mute", InputConstants.Type.KEYSYM, InputConstants.KEY_M, CATEGORY));
-        voiceSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.settings", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN, CATEGORY));
+        pushToTalkKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.pushtotalk", InputConstants.Type.KEYBOARD, InputConstants.KEY_V, CATEGORY));
+        muteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.mute", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, CATEGORY));
+        voiceSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.settings", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
             while (muteKey.consumeClick()) VoiceClientHandler.toggleMute();
-            while (voiceSettingsKey.consumeClick()) client.setScreen(new VoiceSettingsScreen(null));
+            while (voiceSettingsKey.consumeClick()) client.gui.setScreen(new VoiceSettingsScreen(null));
             VoiceClientHandler.tick(client);
         });
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, ProximiChat.id("voice_overlay"),
-                (graphics, tickCounter) -> VoiceHudRenderer.render(graphics));
+                VoiceHudRenderer::render);
         ClientPlayNetworking.registerGlobalReceiver(VoiceDataPayload.TYPE, VoiceClientHandler::onVoiceData);
         ClientPlayNetworking.registerGlobalReceiver(VoiceStatePayload.TYPE, VoiceHudRenderer::onVoiceState);
         ClientPlayNetworking.registerGlobalReceiver(GroupListPayload.TYPE, VoiceGroupScreen::onGroupList);

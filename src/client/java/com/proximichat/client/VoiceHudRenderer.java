@@ -3,8 +3,8 @@ package com.proximichat.client;
 import com.proximichat.config.ProximiChatConfig;
 import com.proximichat.network.VoiceStatePayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.Map;
 import java.util.UUID;
