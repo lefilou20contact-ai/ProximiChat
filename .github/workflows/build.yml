@@ -18,6 +18,9 @@ jobs:
           distribution: temurin
           java-version: 25
 
+      - name: Inspect client compile dependencies
+        run: ./gradlew dependencies --configuration clientCompileClasspath
+
       - name: Build
         run: ./gradlew build --stacktrace
 
