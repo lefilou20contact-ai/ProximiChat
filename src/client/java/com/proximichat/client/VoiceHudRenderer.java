@@ -18,7 +18,10 @@ public class VoiceHudRenderer {
 
     public static void onVoiceState(VoiceStatePayload payload, ClientPlayNetworking.Context ctx) {
         if (payload.speaking()) speakingTimestamps.put(payload.player(), System.currentTimeMillis());
-        else speakingTimestamps.remove(payload.player());
+        else {
+            speakingTimestamps.remove(payload.player());
+            VoiceClientHandler.forgetSpeaker(payload.player());
+        }
     }
 
     public static void render(GuiGraphicsExtractor graphics) {
