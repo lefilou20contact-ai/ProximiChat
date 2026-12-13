@@ -26,7 +26,7 @@ public class ProximiChatClient implements ClientModInitializer {
         PacketRegistry.registerClientbound();
         pushToTalkKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.pushtotalk", InputConstants.Type.KEYBOARD, InputConstants.KEY_V, CATEGORY));
         muteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.mute", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, CATEGORY));
-        voiceSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.settings", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN, CATEGORY));
+        voiceSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proximichat.settings", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
