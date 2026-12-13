@@ -18,8 +18,8 @@ jobs:
           distribution: temurin
           java-version: 25
 
-      - name: Inspect client compile dependencies
-        run: ./gradlew dependencies --configuration clientCompileClasspath
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build
         run: ./gradlew build --stacktrace

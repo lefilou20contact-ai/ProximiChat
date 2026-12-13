@@ -1,10 +1,10 @@
 package com.proximichat.client;
 
 import com.proximichat.ProximiChat;
-import org.concentus.OpusApplication;
-import org.concentus.OpusDecoder;
-import org.concentus.OpusEncoder;
-import org.concentus.OpusException;
+import io.github.jaredmdobson.concentus.OpusApplication;
+import io.github.jaredmdobson.concentus.OpusDecoder;
+import io.github.jaredmdobson.concentus.OpusEncoder;
+import io.github.jaredmdobson.concentus.OpusException;
 
 import java.util.Arrays;
 import java.util.HashMap;
